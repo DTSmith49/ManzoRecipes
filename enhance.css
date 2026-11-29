@@ -31,6 +31,32 @@ ol.steps li.now{background:rgba(244,196,48,.22)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 li.ing.done::before{animation:pop .25s ease-out}
 @keyframes pop{50%{transform:rotate(-20deg) scale(1.25)}}
+/* Layout fixes: cover side padding, safe overflow, text sizing */
+html{-webkit-text-size-adjust:100%}
+.mfrb{overflow-x:clip}
+.wrap.cover{padding-left:var(--s3);padding-right:var(--s3)}
+.brand{position:relative}
+/* Tablet and phone: compact header, bigger touch targets, aligned row arrows */
+@media (max-width:900px){
+.topbar .wrap{flex-wrap:nowrap;padding-top:6px;padding-bottom:6px}
+.brand{flex:none}
+.brand .ico{width:32px;height:32px}
+.topnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:2px;justify-content:flex-end}
+.topnav::-webkit-scrollbar{display:none}
+.topnav a{min-height:44px;display:inline-flex;align-items:center;padding:6px 14px;font-size:15px;white-space:nowrap}
+.pill{min-height:44px;padding:10px 16px;font-size:14px}
+.btn{min-height:48px}
+.row .num{grid-row:1}
+.row .go{grid-column:3;grid-row:1}
+ol.steps li{padding-left:60px}
+.cover-art{margin-top:var(--s2)}
+}
+/* Phone: logo icon only so the header stays on one row */
+@media (max-width:600px){
+.brand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.topbar .wrap{padding-left:var(--s2);padding-right:var(--s2)}
+.deck-head{align-items:flex-start}
+}
 @media (prefers-reduced-motion:no-preference){::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
 @media print{.deck[role='region'],.cook{display:none!important}.row.pre:not(.in){opacity:1!important}.row.in,li.ing.done::before{animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
