@@ -1,0 +1,36 @@
+/* Motion and interaction layer. Loaded by app.js. Animates only transform and opacity. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.mfrb h1:focus{outline:none}
+.deck{padding:var(--s6) 0 0}
+.deck-head{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--s2);flex-wrap:wrap}
+.deck-head h2{font:700 clamp(1.6rem,3.5vw,2.2rem)/1.1 var(--display);color:var(--cobalt);margin:0}
+.deck-ctl{display:flex;align-items:center;gap:var(--s1)}
+.deck-status{font:700 13px var(--body);color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-right:var(--s1)}
+.navbtn{width:48px;height:48px;border-radius:50%;border:2px solid var(--cobalt);background:linear-gradient(180deg,#fff,#F6EFDD);color:var(--cobalt);font:700 20px var(--body);cursor:pointer;box-shadow:var(--e1);transition:transform .12s,box-shadow .12s}
+.navbtn:hover{box-shadow:var(--e2)}
+.navbtn:active{transform:translateY(1px);box-shadow:inset 0 2px 4px rgba(0,0,0,.2)}
+.navbtn:disabled{opacity:.4;cursor:default;box-shadow:none}
+.track{position:relative;display:flex;gap:var(--s3);overflow-x:auto;scroll-snap-type:x mandatory;list-style:none;margin:0 calc(var(--s3) * -1);padding:var(--s3) var(--s3) var(--s6);scroll-padding:0 var(--s3);overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.track::-webkit-scrollbar{display:none}
+.track:focus-visible{outline:3px solid var(--terra);outline-offset:-3px;border-radius:12px}
+.track>li{flex:0 0 min(26rem,82%);scroll-snap-align:center;scroll-snap-stop:always}
+.rcard{position:relative;display:flex;flex-direction:column;gap:var(--s1);height:100%;padding:var(--s4);border-radius:22px;overflow:hidden;background:linear-gradient(180deg,#fff,var(--paper));border:1px solid var(--line);box-shadow:var(--e2);text-decoration:none;color:inherit!important;transition:transform .2s,box-shadow .2s}
+.rcard::before{content:'';position:absolute;left:0;right:0;top:0;height:8px;background:var(--accent)}
+.rcard:hover{transform:translateY(-4px);box-shadow:var(--e3)}
+.rcard .num{font-size:2rem}
+.rcard .disc{width:88px;height:88px}.rcard .disc svg{width:54px;height:54px}
+.rcard h3{font:700 1.8rem/1.15 var(--display);color:var(--accent);margin:var(--s1) 0 0}
+.rcard .chips{margin-top:var(--s1)}
+.rcard .more{margin-top:auto;padding-top:var(--s2);font:700 15px var(--body);color:var(--accent)}
+.cook{margin:var(--s1) 0 0}
+ol.steps li{border-radius:14px;transition:background .2s}
+ol.steps li:focus-visible{outline:3px solid var(--terra);outline-offset:2px}
+ol.steps li.now{background:rgba(244,196,48,.22)}
+.row.pre:not(.in){opacity:0}
+.row.in{animation:rise .5s ease-out backwards;animation-delay:calc(var(--i) * 80ms)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+li.ing.done::before{animation:pop .25s ease-out}
+@keyframes pop{50%{transform:rotate(-20deg) scale(1.25)}}
+@media (prefers-reduced-motion:no-preference){::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+@media print{.deck,.cook{display:none!important}.row.pre:not(.in){opacity:1!important}.row.in,li.ing.done::before{animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
