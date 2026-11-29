@@ -1,169 +1,13 @@
 
 
-# ============================================================
-# Manzo Family Recipes: all-in-one Colab script (v4)
-# Builds output/manzo_recipe_book.html and downloads it.
-# Upload index.html to GitHub Pages, then in Google Sites: Insert > Embed > By URL (Whole page).
-# ============================================================
-import re, html, base64, mimetypes, sys, subprocess
-from fractions import Fraction
-from pathlib import Path
-from jinja2 import Environment, BaseLoader
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manzo Family Recipes: Shared by Gramma Mimi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@500;600;700&display=swap">
+<style>body{margin:0;background:#FBF8EF}
 
-# ---------------- CONFIG (edit here) ----------------
-BOOK_TITLE    = "Manzo Family Recipes"
-BOOK_SUBTITLE = "Shared by Gramma Mimi"
-DEDICATION    = "Shared with love by Gramma Mimi"
-LEAD          = "Pasta sauce, pizza dough, and chili, written down so they can be cooked again and passed along."
-PHOTO_PATHS     = {}     # e.g. {"pasta-sauce": "/content/pasta.jpg"}  (compress to ~100 KB each)
-HERO_PHOTO_PATH = None   # e.g. "/content/hero.jpg"; None = tile-panel illustration
-MAKE_PDF        = False  # True = also build print PDFs with Playwright (installs ~1 min)
-SHOW_PREVIEW    = True
-SHOW_COPY_BOX   = False  # True = show the HTML in a copy box (long output)
-AUTO_DOWNLOAD   = True   # downloads the files below when the cell finishes
-DOWNLOAD_FILES  = ["index.html"]   # add "manzo_recipe_book_print.html" etc. if wanted
-OUT_DIR = Path("output"); OUT_DIR.mkdir(exist_ok=True)
-
-# ---------------- RECIPES ----------------
-LINK_CHILI_MIX = {"pattern": r"Chili Mix recipes?", "target": "chili-mix"}
-RECIPES = [
- {"id": "pasta-sauce", "title": "Pasta Sauce", "italian_title": "Salsa di Pomodoro", "icon": "icon-tomato",
-  "credit": "Shared by Gramma Mimi", "origin": "A Great Grandpa Manzo family recipe.",
-  "servings_note": None, "servings_note_x2": None, "meta": ["Simmer 2 hours", "Can be doubled"],
-  "ingredients": [
-    {"qty": "1", "text": "lb. Italian sausages (mild or medium spiced) pricked with a fork. Or use ground beef, turkey, chicken or pork or combinations."},
-    {"qty": "4", "text": "tablespoons of olive oil (to keep pan from scorching)"},
-    {"qty": "1", "text": "clove minced garlic", "x2": "2 cloves minced garlic", "flag": "adjust to taste"},
-    {"qty": "1/2", "text": "tsp. dried basil"},
-    {"qty": "1", "text": "Tbsp. dried oregano"},
-    {"qty": "1/2", "text": "tsp. salt"},
-    {"qty": "1/2", "text": "tsp. allspice"},
-    {"qty": "1", "word": True, "text": "20 oz. can of tomato sauce", "x2": "two 20 oz. cans of tomato sauce"},
-    {"qty": "1", "word": True, "text": "6 oz. can of tomato paste", "x2": "two 6 oz. cans of tomato paste"}],
-  "steps": [
-    {"t": "Distribute olive oil in a large pot."}, {"t": "Brown meats."}, {"t": "Add garlic and lightly sauté."},
-    {"t": "Add the rest of the ingredients."},
-    {"t": "Fill tomato cans half full of water, to release remaining sauce and stir into pan."},
-    {"t": "Simmer over low heat, stirring frequently, for two hours."}],
-  "notes": ["Recipe can be doubled."]},
- {"id": "pizza-dough", "title": "Pizza Dough", "italian_title": "Impasto per Pizza", "icon": "icon-wheat",
-  "credit": "Shared by Gramma Mimi", "origin": "From the Manzo Family Recipes.",
-  "servings_note": "For one pizza", "servings_note_x2": "For two pizzas", "meta": ["Makes 1 pizza", "Rest 20 min", "Bake 450°F · 15–20 min"],
-  "ingredients": [
-    {"qty": "3", "text": "cups all-purpose flour"}, {"qty": "1/2", "text": "tsp. salt"},
-    {"qty": "2 1/4", "text": "tsp. dry yeast (or 1 packet)", "x2": "4 1/2 tsp. dry yeast (or 2 packets)"},
-    {"qty": "3/4", "text": "cup lukewarm water", "x2": "1 1/2 cups lukewarm water"},
-    {"qty": "1", "text": "Tbsp. oil (vegetable, olive, or avocado oil)"}],
-  "steps": [
-    {"t": "Mix.", "detail": "Mix flour and salt. Set aside. In a large bowl, mix water and yeast. Slowly add flour mixture."},
-    {"t": "Allow to rest for 20 minutes."},
-    {"t": "Shape and stretch on a large cookie sheet or pizza pan."},
-    {"t": "Bake at 450°F for 15\u201320 minutes."}],
-  "notes": []},
- {"id": "chili-mix", "title": "Homemade Chili Mix", "italian_title": "Miscela per Chili", "icon": "icon-chili",
-  "credit": "Shared by Gramma Mimi", "origin": "From the Manzo Family Recipes.",
-  "servings_note": None, "servings_note_x2": None, "meta": ["Make-ahead mix", "Can be doubled"],
-  "ingredients": [
-    {"qty": "1", "text": "Tbsp. all-purpose flour"}, {"qty": "2", "text": "Tbsp. instant, minced onion"},
-    {"qty": "1 1/2", "text": "tsp. chili powder"}, {"qty": "1", "text": "tsp. seasoned salt"},
-    {"qty": "1/2", "text": "tsp. instant, minced garlic"}, {"qty": "1/2", "text": "tsp. ground cumin"}],
-  "steps": [{"t": "Combine ingredients in a small 1/4 c. container with an airtight lid to store for later use (be sure to label!) OR use immediately in the Chili Recipe."}],
-  "notes": ["Recipe can be doubled.",
-            "When I make the mix, I make 4 single recipes at a time and store them in 1/4 cup airtight containers. (Rubbermaid has perfect ones.)"]},
- {"id": "chili", "title": "Chili Recipe", "italian_title": "Chili della Famiglia", "icon": "icon-pot",
-  "credit": "Shared by Gramma Mimi", "origin": "From Manzo Family Recipes.",
-  "servings_note": None, "servings_note_x2": None, "meta": ["Simmer 30 min", "Uses the Chili Mix"],
-  "ingredients": [
-    {"qty": "1", "text": "lb. ground beef (or chicken, turkey, pork)"},
-    {"qty": "2", "word": True, "text": "15 1/2 oz. cans red kidney beans (can also use or add canned black beans or chickpeas)"},
-    {"qty": "2", "word": True, "text": "16 oz. cans diced tomatoes"},
-    {"qty": "1", "text": "Manzo family Chili Mix recipe", "x2": "2 Manzo family Chili Mix recipes", "link": LINK_CHILI_MIX}],
-  "steps": [
-    {"t": "Brown meat in about 4 T. olive oil in large pot."}, {"t": "Add beans and their liquids."},
-    {"t": "Add tomatoes and their liquids."},
-    {"t": "Swish a little water in cans to release remaining beans and tomatoes and add it to pot."},
-    {"t": "Add Homemade Chili Mix."}, {"t": "Stir; simmer for 30 minutes."},
-    {"t": "Serve with toppings as desired: such as grated cheese, chopped onion, sliced avocado, sour cream."}],
-  "notes": []},
-]
-
-# ---------------- HELPERS: quantities, links, photos ----------------
-NUM_WORDS = {1:"one",2:"two",3:"three",4:"four",5:"five",6:"six",7:"seven",8:"eight",9:"nine",10:"ten"}
-def parse_qty(q): return sum(Fraction(p) for p in q.split())
-def fmt_qty(f):
-    whole, rem = divmod(f.numerator, f.denominator)
-    if rem == 0: return str(whole)
-    frac = Fraction(rem, f.denominator)
-    return f"{whole} {frac}" if whole else str(frac)
-def ingredient_text(ing, double=False):
-    if double and ing.get("x2"): return ing["x2"]
-    qty = ing.get("qty")
-    if not qty: return ing["text"]
-    f = parse_qty(qty) * (2 if double else 1)
-    use_word = ing.get("word") and f.denominator == 1 and int(f) in NUM_WORDS
-    return f"{NUM_WORDS[int(f)] if use_word else fmt_qty(f)} {ing['text']}"
-def to_html(text, link=None):
-    s = html.escape(text, quote=False)
-    if link:
-        s = re.sub(link["pattern"], lambda m: f'<a href="#{link["target"]}" data-go="{link["target"]}">{m.group(0)}</a>', s)
-    return s
-def photo_uri(path):
-    data = Path(path).read_bytes()
-    if len(data) > 150_000: print(f"WARNING: {path} is {len(data)//1024} KB; compress to ~100 KB")
-    return f"data:{mimetypes.guess_type(path)[0] or 'image/jpeg'};base64," + base64.b64encode(data).decode()
-
-for i, r in enumerate(RECIPES):
-    for ing in r["ingredients"]:
-        ing["html_1"] = to_html(ingredient_text(ing, False), ing.get("link"))
-        ing["html_2"] = to_html(ingredient_text(ing, True), ing.get("link"))
-    nxt = RECIPES[(i + 1) % len(RECIPES)]
-    r["next_id"], r["next_title"] = nxt["id"], nxt["title"]
-    r["photo"] = photo_uri(PHOTO_PATHS[r["id"]]) if r["id"] in PHOTO_PATHS else None
-HERO_PHOTO = photo_uri(HERO_PHOTO_PATH) if HERO_PHOTO_PATH else None
-assert len({r["id"] for r in RECIPES}) == len(RECIPES), "Duplicate recipe id"
-
-# ---------------- SVG SPRITE ----------------
-BLUE, YEL, GRN, PUR, TERRA, RED, INK, WHITE = "#1D4E9E","#F4C430","#2E7D5B","#5B3A5E","#C9553A","#C8272D","#2B2420","#FBF8EF"
-def sym(id_, vb, body): return f'<symbol id="{id_}" viewBox="{vb}">{body}</symbol>'
-TILE_BG = f'<rect x="1" y="1" width="46" height="46" rx="3" fill="{WHITE}" stroke="{BLUE}" stroke-width="2"/>'
-SPRITE = "".join([
- sym("tile-star","0 0 48 48", TILE_BG + f'<rect x="12" y="12" width="24" height="24" fill="{BLUE}"/><rect x="12" y="12" width="24" height="24" fill="{BLUE}" transform="rotate(45 24 24)"/><circle cx="24" cy="24" r="6" fill="{YEL}" stroke="{WHITE}" stroke-width="1.5"/>'),
- sym("tile-lemon","0 0 48 48", TILE_BG + f'<ellipse cx="24" cy="26" rx="12" ry="9" fill="{YEL}" stroke="{BLUE}" stroke-width="1.8" transform="rotate(-20 24 26)"/><path d="M24 14c4-6 12-6 14-2-4 5-10 5-14 2z" fill="{GRN}" stroke="{BLUE}" stroke-width="1.2"/>'),
- sym("tile-hex","0 0 48 48", TILE_BG + f'<polygon points="24,8 38,16 38,32 24,40 10,32 10,16" fill="none" stroke="{BLUE}" stroke-width="2.2"/><polygon points="24,16 31,20 31,28 24,32 17,28 17,20" fill="{YEL}" stroke="{BLUE}" stroke-width="1.6"/><path d="M24 8v8M38 16l-7 4M38 32l-7-4M24 40v-8M10 32l7-4M10 16l7 4" stroke="{BLUE}" stroke-width="1.6"/>'),
- sym("tile-acanthus","0 0 48 48", TILE_BG + f'<path d="M12 38c0-14 10-18 14-18s8 4 4 9-10 3-8-2" fill="none" stroke="{GRN}" stroke-width="3" stroke-linecap="round"/><path d="M26 20c0-6 6-10 12-8-1 6-6 10-12 8z" fill="{BLUE}"/><circle cx="14" cy="14" r="3.5" fill="{YEL}" stroke="{BLUE}"/>'),
- sym("tile-pom","0 0 48 48", TILE_BG + f'<circle cx="24" cy="27" r="11" fill="{TERRA}" stroke="{BLUE}" stroke-width="1.8"/><path d="M19 17l5-5 5 5z" fill="{YEL}" stroke="{BLUE}" stroke-width="1.4"/><path d="M10 14c6-2 9 0 10 4M38 14c-6-2-9 0-10 4" fill="none" stroke="{GRN}" stroke-width="2.5" stroke-linecap="round"/>'),
- sym("tile-rooster","0 0 48 48", TILE_BG + f'<ellipse cx="22" cy="28" rx="10" ry="8" fill="{TERRA}" stroke="{BLUE}" stroke-width="1.6"/><circle cx="32" cy="17" r="5" fill="{YEL}" stroke="{BLUE}" stroke-width="1.6"/><path d="M30 10l2-4 2 4 2-3 1 5" fill="{RED}"/><path d="M36 17l5 2-5 2z" fill="{BLUE}"/><path d="M13 24c-6-8-3-14 0-16 0 6 4 8 4 12" fill="{GRN}" stroke="{BLUE}" stroke-width="1.2"/><path d="M20 36v6M26 36v6" stroke="{BLUE}" stroke-width="2" stroke-linecap="round"/>'),
- sym("tile-corner","0 0 48 48", f'<rect x="1" y="1" width="46" height="46" fill="{BLUE}"/><rect x="6" y="6" width="36" height="36" fill="{WHITE}"/><rect x="12" y="12" width="24" height="24" fill="{YEL}" stroke="{BLUE}" stroke-width="2"/><circle cx="24" cy="24" r="6" fill="{TERRA}" stroke="{BLUE}" stroke-width="2"/>'),
- sym("wheel","0 0 64 64", f'<circle cx="32" cy="32" r="28" fill="{YEL}" stroke="{RED}" stroke-width="4"/><circle cx="32" cy="32" r="20" fill="none" stroke="{BLUE}" stroke-width="2"/>'
-   + "".join(f'<line x1="32" y1="32" x2="32" y2="6" stroke="{BLUE}" stroke-width="2.4" transform="rotate({a} 32 32)"/>' for a in range(0,360,45))
-   + f'<circle cx="32" cy="32" r="6" fill="{RED}" stroke="{BLUE}" stroke-width="2"/>'),
- sym("pigna","0 0 48 64", f'<path d="M24 4c10 6 16 16 16 30 0 14-8 26-16 26S8 48 8 34C8 20 14 10 24 4z" fill="{TERRA}" stroke="{BLUE}" stroke-width="2.4"/><path d="M12 22l12 8 12-8M10 34l14 8 14-8M14 46l10 6 10-6M24 8v50" fill="none" stroke="{BLUE}" stroke-width="1.8"/>'),
- sym("icon-tomato","0 0 64 64", f'<circle cx="32" cy="36" r="20" fill="{RED}" stroke="{BLUE}" stroke-width="2.6"/><path d="M20 20l12 6 12-6-6 10zM32 16v10" fill="{GRN}" stroke="{BLUE}" stroke-width="1.8"/>'),
- sym("icon-wheat","0 0 64 64", f'<path d="M32 60V12" stroke="{BLUE}" stroke-width="3"/>'
-   + "".join(f'<ellipse cx="{32+dx}" cy="{y}" rx="5" ry="9" fill="{YEL}" stroke="{BLUE}" stroke-width="1.8" transform="rotate({rot} {32+dx} {y})"/>' for dx,y,rot in [(-9,34,-25),(9,34,25),(-9,22,-25),(9,22,25),(0,10,0)])),
- sym("icon-chili","0 0 64 64", f'<path d="M14 18c10-6 26 0 32 14 4 10 0 20-8 24 2-12-6-22-24-24z" fill="{RED}" stroke="{BLUE}" stroke-width="2.4"/><path d="M14 18c2-6 8-10 14-8" fill="none" stroke="{GRN}" stroke-width="4" stroke-linecap="round"/>'),
- sym("icon-pot","0 0 64 64", f'<path d="M10 26h44v14c0 10-8 16-22 16S10 50 10 40z" fill="{TERRA}" stroke="{BLUE}" stroke-width="2.6"/><path d="M6 26h52M24 14c-3 4 3 6 0 10M34 12c-3 4 3 6 0 12M44 14c-3 4 3 6 0 10" fill="none" stroke="{BLUE}" stroke-width="2.4" stroke-linecap="round"/>'),
-])
-SVG_DEFS = f'<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>{SPRITE}</defs></svg>'
-
-def tile_strip(order=("tile-star","tile-lemon","tile-hex","tile-acanthus","tile-pom","tile-rooster"), n=20):
-    uses = "".join(f'<use href="#{order[i % len(order)]}" x="{i*48}" y="0" width="48" height="48"/>' for i in range(n))
-    return f'<svg class="strip" viewBox="0 0 {n*48} 48" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sicilian majolica tile border">{uses}</svg>'
-def icon(id_, cls="ico", label=""):
-    aria = f'role="img" aria-label="{label}"' if label else 'aria-hidden="true"'
-    return f'<svg class="{cls}" {aria}><use href="#{id_}"/></svg>'
-def hero_panel(photo=None):
-    if photo: return f'<img src="{photo}" alt="Manzo family recipes">'
-    order = ["tile-star","tile-lemon","tile-hex","tile-acanthus","tile-corner","tile-pom","tile-rooster","tile-lemon","tile-star"]
-    uses = "".join(f'<use href="#{t}" x="{(i%3)*48}" y="{(i//3)*48}" width="48" height="48"/>' for i, t in enumerate(order))
-    return f'<svg viewBox="0 0 144 144" role="img" aria-label="Sicilian majolica tile panel">{uses}</svg>'
-
-FONTS_HREF = ("https:" + "//fonts.googleapis.com/css2?family=Caveat:wght@600&family=Lora:ital,wght@0,400;0,600;1,400"
-              "&family=Playfair+Display:wght@600;700&family=Source+Sans+3:wght@500;600;700&display=swap")
-FONT_HOSTS = ["https:" + "//fonts.googleapis.com", "https:" + "//fonts.gstatic.com"]
-
-# ---------------- CSS ----------------
-CSS = """
 *,*::before,*::after{box-sizing:border-box}
 .mfrb{--tile-white:#FBF8EF;--cobalt:#1D4E9E;--lemon-yellow:#F4C430;--copper-green:#2E7D5B;--manganese-purple:#5B3A5E;--terracotta:#C9553A;--cart-red:#C8272D;--ink:#2B2420;--muted:#6b5f57;
  --display:"Playfair Display",Georgia,"Times New Roman",serif;--script:Caveat,"Segoe Script","Brush Script MT",cursive;--body:Lora,Georgia,serif;--ui:"Source Sans 3",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
@@ -251,9 +95,259 @@ footer .script-big{color:var(--lemon-yellow);margin:22px 0 0}footer p{margin:2px
 .mfrb:not(.js) .page{display:none}
 .mfrb:not(.js) .page:target{display:block}
 .mfrb:not(.js):not(:has(.page:target)) #home,.mfrb:not(.js):has(#recipes:target) #home{display:block}
-"""
+</style></head>
+<body>
+<div class="mfrb" id="mfrb">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="tile-star" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="3" fill="#FBF8EF" stroke="#1D4E9E" stroke-width="2"/><rect x="12" y="12" width="24" height="24" fill="#1D4E9E"/><rect x="12" y="12" width="24" height="24" fill="#1D4E9E" transform="rotate(45 24 24)"/><circle cx="24" cy="24" r="6" fill="#F4C430" stroke="#FBF8EF" stroke-width="1.5"/></symbol><symbol id="tile-lemon" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="3" fill="#FBF8EF" stroke="#1D4E9E" stroke-width="2"/><ellipse cx="24" cy="26" rx="12" ry="9" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.8" transform="rotate(-20 24 26)"/><path d="M24 14c4-6 12-6 14-2-4 5-10 5-14 2z" fill="#2E7D5B" stroke="#1D4E9E" stroke-width="1.2"/></symbol><symbol id="tile-hex" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="3" fill="#FBF8EF" stroke="#1D4E9E" stroke-width="2"/><polygon points="24,8 38,16 38,32 24,40 10,32 10,16" fill="none" stroke="#1D4E9E" stroke-width="2.2"/><polygon points="24,16 31,20 31,28 24,32 17,28 17,20" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.6"/><path d="M24 8v8M38 16l-7 4M38 32l-7-4M24 40v-8M10 32l7-4M10 16l7 4" stroke="#1D4E9E" stroke-width="1.6"/></symbol><symbol id="tile-acanthus" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="3" fill="#FBF8EF" stroke="#1D4E9E" stroke-width="2"/><path d="M12 38c0-14 10-18 14-18s8 4 4 9-10 3-8-2" fill="none" stroke="#2E7D5B" stroke-width="3" stroke-linecap="round"/><path d="M26 20c0-6 6-10 12-8-1 6-6 10-12 8z" fill="#1D4E9E"/><circle cx="14" cy="14" r="3.5" fill="#F4C430" stroke="#1D4E9E"/></symbol><symbol id="tile-pom" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="3" fill="#FBF8EF" stroke="#1D4E9E" stroke-width="2"/><circle cx="24" cy="27" r="11" fill="#C9553A" stroke="#1D4E9E" stroke-width="1.8"/><path d="M19 17l5-5 5 5z" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.4"/><path d="M10 14c6-2 9 0 10 4M38 14c-6-2-9 0-10 4" fill="none" stroke="#2E7D5B" stroke-width="2.5" stroke-linecap="round"/></symbol><symbol id="tile-rooster" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" rx="3" fill="#FBF8EF" stroke="#1D4E9E" stroke-width="2"/><ellipse cx="22" cy="28" rx="10" ry="8" fill="#C9553A" stroke="#1D4E9E" stroke-width="1.6"/><circle cx="32" cy="17" r="5" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.6"/><path d="M30 10l2-4 2 4 2-3 1 5" fill="#C8272D"/><path d="M36 17l5 2-5 2z" fill="#1D4E9E"/><path d="M13 24c-6-8-3-14 0-16 0 6 4 8 4 12" fill="#2E7D5B" stroke="#1D4E9E" stroke-width="1.2"/><path d="M20 36v6M26 36v6" stroke="#1D4E9E" stroke-width="2" stroke-linecap="round"/></symbol><symbol id="tile-corner" viewBox="0 0 48 48"><rect x="1" y="1" width="46" height="46" fill="#1D4E9E"/><rect x="6" y="6" width="36" height="36" fill="#FBF8EF"/><rect x="12" y="12" width="24" height="24" fill="#F4C430" stroke="#1D4E9E" stroke-width="2"/><circle cx="24" cy="24" r="6" fill="#C9553A" stroke="#1D4E9E" stroke-width="2"/></symbol><symbol id="wheel" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#F4C430" stroke="#C8272D" stroke-width="4"/><circle cx="32" cy="32" r="20" fill="none" stroke="#1D4E9E" stroke-width="2"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(0 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(45 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(90 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(135 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(180 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(225 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(270 32 32)"/><line x1="32" y1="32" x2="32" y2="6" stroke="#1D4E9E" stroke-width="2.4" transform="rotate(315 32 32)"/><circle cx="32" cy="32" r="6" fill="#C8272D" stroke="#1D4E9E" stroke-width="2"/></symbol><symbol id="pigna" viewBox="0 0 48 64"><path d="M24 4c10 6 16 16 16 30 0 14-8 26-16 26S8 48 8 34C8 20 14 10 24 4z" fill="#C9553A" stroke="#1D4E9E" stroke-width="2.4"/><path d="M12 22l12 8 12-8M10 34l14 8 14-8M14 46l10 6 10-6M24 8v50" fill="none" stroke="#1D4E9E" stroke-width="1.8"/></symbol><symbol id="icon-tomato" viewBox="0 0 64 64"><circle cx="32" cy="36" r="20" fill="#C8272D" stroke="#1D4E9E" stroke-width="2.6"/><path d="M20 20l12 6 12-6-6 10zM32 16v10" fill="#2E7D5B" stroke="#1D4E9E" stroke-width="1.8"/></symbol><symbol id="icon-wheat" viewBox="0 0 64 64"><path d="M32 60V12" stroke="#1D4E9E" stroke-width="3"/><ellipse cx="23" cy="34" rx="5" ry="9" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.8" transform="rotate(-25 23 34)"/><ellipse cx="41" cy="34" rx="5" ry="9" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.8" transform="rotate(25 41 34)"/><ellipse cx="23" cy="22" rx="5" ry="9" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.8" transform="rotate(-25 23 22)"/><ellipse cx="41" cy="22" rx="5" ry="9" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.8" transform="rotate(25 41 22)"/><ellipse cx="32" cy="10" rx="5" ry="9" fill="#F4C430" stroke="#1D4E9E" stroke-width="1.8" transform="rotate(0 32 10)"/></symbol><symbol id="icon-chili" viewBox="0 0 64 64"><path d="M14 18c10-6 26 0 32 14 4 10 0 20-8 24 2-12-6-22-24-24z" fill="#C8272D" stroke="#1D4E9E" stroke-width="2.4"/><path d="M14 18c2-6 8-10 14-8" fill="none" stroke="#2E7D5B" stroke-width="4" stroke-linecap="round"/></symbol><symbol id="icon-pot" viewBox="0 0 64 64"><path d="M10 26h44v14c0 10-8 16-22 16S10 50 10 40z" fill="#C9553A" stroke="#1D4E9E" stroke-width="2.6"/><path d="M6 26h52M24 14c-3 4 3 6 0 10M34 12c-3 4 3 6 0 12M44 14c-3 4 3 6 0 10" fill="none" stroke="#1D4E9E" stroke-width="2.4" stroke-linecap="round"/></symbol></defs></svg>
+<header class="topbar"><div class="wrap">
+  <a class="brand" href="#home" data-go="home"><svg class="ico" aria-hidden="true"><use href="#wheel"/></svg><span>Manzo Family Recipes</span></a>
+  <nav class="topnav" aria-label="Main">
+    <a href="#home" data-go="home" data-sec="home">Home</a>
+    <a href="#recipes" data-go="home" data-anchor="recipes" data-sec="recipes">Recipes</a>
+    <a href="#about" data-go="about" data-sec="about">About</a>
+    <a href="#" data-action="print" role="button">Print</a>
+  </nav>
+</div></header>
+<main>
+<section class="page" id="home" data-sec="home" aria-label="Home">
+  <div class="hero"><div class="wrap">
+    <div>
+      <p class="eyebrow">A Great Grandpa Manzo family tradition</p>
+      <h1>Manzo Family Recipes</h1>
+      <p class="script">Shared by Gramma Mimi</p>
+      <p class="lead">Pasta sauce, pizza dough, and chili, written down so they can be cooked again and passed along.</p>
+      <div class="cta">
+        <a class="btn" href="#recipes" data-go="home" data-anchor="recipes">Browse recipes</a>
+        <a class="btn alt" href="#about" data-go="about">About this book</a>
+      </div>
+    </div>
+    <div class="hero-art"><svg viewBox="0 0 144 144" role="img" aria-label="Sicilian majolica tile panel"><use href="#tile-star" x="0" y="0" width="48" height="48"/><use href="#tile-lemon" x="48" y="0" width="48" height="48"/><use href="#tile-hex" x="96" y="0" width="48" height="48"/><use href="#tile-acanthus" x="0" y="48" width="48" height="48"/><use href="#tile-corner" x="48" y="48" width="48" height="48"/><use href="#tile-pom" x="96" y="48" width="48" height="48"/><use href="#tile-rooster" x="0" y="96" width="48" height="48"/><use href="#tile-lemon" x="48" y="96" width="48" height="48"/><use href="#tile-star" x="96" y="96" width="48" height="48"/></svg></div>
+  </div></div>
+  <div class="strip-wrap"><svg class="strip" viewBox="0 0 960 48" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sicilian majolica tile border"><use href="#tile-star" x="0" y="0" width="48" height="48"/><use href="#tile-lemon" x="48" y="0" width="48" height="48"/><use href="#tile-hex" x="96" y="0" width="48" height="48"/><use href="#tile-acanthus" x="144" y="0" width="48" height="48"/><use href="#tile-pom" x="192" y="0" width="48" height="48"/><use href="#tile-rooster" x="240" y="0" width="48" height="48"/><use href="#tile-star" x="288" y="0" width="48" height="48"/><use href="#tile-lemon" x="336" y="0" width="48" height="48"/><use href="#tile-hex" x="384" y="0" width="48" height="48"/><use href="#tile-acanthus" x="432" y="0" width="48" height="48"/><use href="#tile-pom" x="480" y="0" width="48" height="48"/><use href="#tile-rooster" x="528" y="0" width="48" height="48"/><use href="#tile-star" x="576" y="0" width="48" height="48"/><use href="#tile-lemon" x="624" y="0" width="48" height="48"/><use href="#tile-hex" x="672" y="0" width="48" height="48"/><use href="#tile-acanthus" x="720" y="0" width="48" height="48"/><use href="#tile-pom" x="768" y="0" width="48" height="48"/><use href="#tile-rooster" x="816" y="0" width="48" height="48"/><use href="#tile-star" x="864" y="0" width="48" height="48"/><use href="#tile-lemon" x="912" y="0" width="48" height="48"/></svg></div>
+  <div class="section" id="recipes"><div class="wrap">
+    <h2>The Recipes <span class="en">/ Le Ricette</span></h2>
+    <p class="sub">Tap a recipe to open it.</p>
+    <div class="grid">
+      <a class="rcard" href="#pasta-sauce" data-go="pasta-sauce">
+        <div class="art tint0"><svg class="" aria-hidden="true"><use href="#icon-tomato"/></svg></div>
+        <div class="body"><h3>Pasta Sauce</h3><p class="en">Salsa di Pomodoro</p>
+          <ul class="chips"><li>Simmer 2 hours</li><li>Can be doubled</li></ul>
+          <span class="more">View recipe &rarr;</span></div>
+      </a><a class="rcard" href="#pizza-dough" data-go="pizza-dough">
+        <div class="art tint1"><svg class="" aria-hidden="true"><use href="#icon-wheat"/></svg></div>
+        <div class="body"><h3>Pizza Dough</h3><p class="en">Impasto per Pizza</p>
+          <ul class="chips"><li>Makes 1 pizza</li><li>Rest 20 min</li><li>Bake 450°F · 15–20 min</li></ul>
+          <span class="more">View recipe &rarr;</span></div>
+      </a><a class="rcard" href="#chili-mix" data-go="chili-mix">
+        <div class="art tint2"><svg class="" aria-hidden="true"><use href="#icon-chili"/></svg></div>
+        <div class="body"><h3>Homemade Chili Mix</h3><p class="en">Miscela per Chili</p>
+          <ul class="chips"><li>Make-ahead mix</li><li>Can be doubled</li></ul>
+          <span class="more">View recipe &rarr;</span></div>
+      </a><a class="rcard" href="#chili" data-go="chili">
+        <div class="art tint3"><svg class="" aria-hidden="true"><use href="#icon-pot"/></svg></div>
+        <div class="body"><h3>Chili Recipe</h3><p class="en">Chili della Famiglia</p>
+          <ul class="chips"><li>Simmer 30 min</li><li>Uses the Chili Mix</li></ul>
+          <span class="more">View recipe &rarr;</span></div>
+      </a>
+    </div>
+  </div></div>
+</section>
 
-JS = r"""
+<section class="page" id="pasta-sauce" data-sec="recipes" aria-labelledby="h-pasta-sauce">
+  <div class="wrap">
+    <a class="back" href="#recipes" data-go="home" data-anchor="recipes">&larr; All recipes</a>
+    <div class="rhead">
+      <div>
+        <p class="eyebrow">A Great Grandpa Manzo family recipe.</p>
+        <h1 id="h-pasta-sauce">Pasta Sauce</h1>
+        <p class="en">Salsa di Pomodoro</p>
+        <span class="credit">Shared by Gramma Mimi</span>
+        <ul class="chips"><li>Simmer 2 hours</li><li>Can be doubled</li></ul>
+      </div>
+      <div class="rart tint0"><svg class="" aria-hidden="true"><use href="#icon-tomato"/></svg></div>
+    </div>
+    <div class="cols">
+      <aside class="ing-col"><div class="card">
+        <div class="card-top"><h2>Ingredients</h2><button type="button" class="pill" data-action="x2" aria-pressed="false">Double it</button></div>
+        
+        <ul class="ings" role="group" aria-label="Ingredients checklist">
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 lb. Italian sausages (mild or medium spiced) pricked with a fork. Or use ground beef, turkey, chicken or pork or combinations.</span><span class="d">2 lb. Italian sausages (mild or medium spiced) pricked with a fork. Or use ground beef, turkey, chicken or pork or combinations.</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">4 tablespoons of olive oil (to keep pan from scorching)</span><span class="d">8 tablespoons of olive oil (to keep pan from scorching)</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 clove minced garlic</span><span class="d">2 cloves minced garlic</span></span><span class="flag">(adjust to taste)</span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1/2 tsp. dried basil</span><span class="d">1 tsp. dried basil</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 Tbsp. dried oregano</span><span class="d">2 Tbsp. dried oregano</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1/2 tsp. salt</span><span class="d">1 tsp. salt</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1/2 tsp. allspice</span><span class="d">1 tsp. allspice</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">one 20 oz. can of tomato sauce</span><span class="d">two 20 oz. cans of tomato sauce</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">one 6 oz. can of tomato paste</span><span class="d">two 6 oz. cans of tomato paste</span></span></li>
+          
+        </ul>
+      </div></aside>
+      <div class="step-col">
+        <h2>Method</h2>
+        <ol class="steps">
+          <li>Distribute olive oil in a large pot.</li>
+          <li>Brown meats.</li>
+          <li>Add garlic and lightly sauté.</li>
+          <li>Add the rest of the ingredients.</li>
+          <li>Fill tomato cans half full of water, to release remaining sauce and stir into pan.</li>
+          <li>Simmer over low heat, stirring frequently, for two hours.</li>
+          
+        </ol>
+        <div class="notes"><svg class="ico" aria-hidden="true"><use href="#tile-lemon"/></svg><div><h3>Nonna's Notes</h3><p>Recipe can be doubled.</p></div></div>
+      </div>
+    </div>
+    <div class="pager"><a class="btn alt" href="#pizza-dough" data-go="pizza-dough">Next: Pizza Dough &rarr;</a></div>
+  </div>
+</section>
+
+<section class="page" id="pizza-dough" data-sec="recipes" aria-labelledby="h-pizza-dough">
+  <div class="wrap">
+    <a class="back" href="#recipes" data-go="home" data-anchor="recipes">&larr; All recipes</a>
+    <div class="rhead">
+      <div>
+        <p class="eyebrow">From the Manzo Family Recipes.</p>
+        <h1 id="h-pizza-dough">Pizza Dough</h1>
+        <p class="en">Impasto per Pizza</p>
+        <span class="credit">Shared by Gramma Mimi</span>
+        <ul class="chips"><li>Makes 1 pizza</li><li>Rest 20 min</li><li>Bake 450°F · 15–20 min</li></ul>
+      </div>
+      <div class="rart tint1"><svg class="" aria-hidden="true"><use href="#icon-wheat"/></svg></div>
+    </div>
+    <div class="cols">
+      <aside class="ing-col"><div class="card">
+        <div class="card-top"><h2>Ingredients</h2><button type="button" class="pill" data-action="x2" aria-pressed="false">Double it</button></div>
+        <p class="servings"><span class="s">For one pizza</span><span class="d">For two pizzas</span></p>
+        <ul class="ings" role="group" aria-label="Ingredients checklist">
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">3 cups all-purpose flour</span><span class="d">6 cups all-purpose flour</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1/2 tsp. salt</span><span class="d">1 tsp. salt</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">2 1/4 tsp. dry yeast (or 1 packet)</span><span class="d">4 1/2 tsp. dry yeast (or 2 packets)</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">3/4 cup lukewarm water</span><span class="d">1 1/2 cups lukewarm water</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 Tbsp. oil (vegetable, olive, or avocado oil)</span><span class="d">2 Tbsp. oil (vegetable, olive, or avocado oil)</span></span></li>
+          
+        </ul>
+      </div></aside>
+      <div class="step-col">
+        <h2>Method</h2>
+        <ol class="steps">
+          <li>Mix.<span class="detail">Mix flour and salt. Set aside. In a large bowl, mix water and yeast. Slowly add flour mixture.</span></li>
+          <li>Allow to rest for 20 minutes.</li>
+          <li>Shape and stretch on a large cookie sheet or pizza pan.</li>
+          <li>Bake at 450°F for 15–20 minutes.</li>
+          
+        </ol>
+        
+      </div>
+    </div>
+    <div class="pager"><a class="btn alt" href="#chili-mix" data-go="chili-mix">Next: Homemade Chili Mix &rarr;</a></div>
+  </div>
+</section>
+
+<section class="page" id="chili-mix" data-sec="recipes" aria-labelledby="h-chili-mix">
+  <div class="wrap">
+    <a class="back" href="#recipes" data-go="home" data-anchor="recipes">&larr; All recipes</a>
+    <div class="rhead">
+      <div>
+        <p class="eyebrow">From the Manzo Family Recipes.</p>
+        <h1 id="h-chili-mix">Homemade Chili Mix</h1>
+        <p class="en">Miscela per Chili</p>
+        <span class="credit">Shared by Gramma Mimi</span>
+        <ul class="chips"><li>Make-ahead mix</li><li>Can be doubled</li></ul>
+      </div>
+      <div class="rart tint2"><svg class="" aria-hidden="true"><use href="#icon-chili"/></svg></div>
+    </div>
+    <div class="cols">
+      <aside class="ing-col"><div class="card">
+        <div class="card-top"><h2>Ingredients</h2><button type="button" class="pill" data-action="x2" aria-pressed="false">Double it</button></div>
+        
+        <ul class="ings" role="group" aria-label="Ingredients checklist">
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 Tbsp. all-purpose flour</span><span class="d">2 Tbsp. all-purpose flour</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">2 Tbsp. instant, minced onion</span><span class="d">4 Tbsp. instant, minced onion</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 1/2 tsp. chili powder</span><span class="d">3 tsp. chili powder</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 tsp. seasoned salt</span><span class="d">2 tsp. seasoned salt</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1/2 tsp. instant, minced garlic</span><span class="d">1 tsp. instant, minced garlic</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1/2 tsp. ground cumin</span><span class="d">1 tsp. ground cumin</span></span></li>
+          
+        </ul>
+      </div></aside>
+      <div class="step-col">
+        <h2>Method</h2>
+        <ol class="steps">
+          <li>Combine ingredients in a small 1/4 c. container with an airtight lid to store for later use (be sure to label!) OR use immediately in the Chili Recipe.</li>
+          
+        </ol>
+        <div class="notes"><svg class="ico" aria-hidden="true"><use href="#tile-lemon"/></svg><div><h3>Nonna's Notes</h3><p>Recipe can be doubled.</p><p>When I make the mix, I make 4 single recipes at a time and store them in 1/4 cup airtight containers. (Rubbermaid has perfect ones.)</p></div></div>
+      </div>
+    </div>
+    <div class="pager"><a class="btn alt" href="#chili" data-go="chili">Next: Chili Recipe &rarr;</a></div>
+  </div>
+</section>
+
+<section class="page" id="chili" data-sec="recipes" aria-labelledby="h-chili">
+  <div class="wrap">
+    <a class="back" href="#recipes" data-go="home" data-anchor="recipes">&larr; All recipes</a>
+    <div class="rhead">
+      <div>
+        <p class="eyebrow">From Manzo Family Recipes.</p>
+        <h1 id="h-chili">Chili Recipe</h1>
+        <p class="en">Chili della Famiglia</p>
+        <span class="credit">Shared by Gramma Mimi</span>
+        <ul class="chips"><li>Simmer 30 min</li><li>Uses the Chili Mix</li></ul>
+      </div>
+      <div class="rart tint3"><svg class="" aria-hidden="true"><use href="#icon-pot"/></svg></div>
+    </div>
+    <div class="cols">
+      <aside class="ing-col"><div class="card">
+        <div class="card-top"><h2>Ingredients</h2><button type="button" class="pill" data-action="x2" aria-pressed="false">Double it</button></div>
+        
+        <ul class="ings" role="group" aria-label="Ingredients checklist">
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 lb. ground beef (or chicken, turkey, pork)</span><span class="d">2 lb. ground beef (or chicken, turkey, pork)</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">two 15 1/2 oz. cans red kidney beans (can also use or add canned black beans or chickpeas)</span><span class="d">four 15 1/2 oz. cans red kidney beans (can also use or add canned black beans or chickpeas)</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">two 16 oz. cans diced tomatoes</span><span class="d">four 16 oz. cans diced tomatoes</span></span></li>
+          <li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">1 Manzo family <a href="#chili-mix" data-go="chili-mix">Chili Mix recipe</a></span><span class="d">2 Manzo family <a href="#chili-mix" data-go="chili-mix">Chili Mix recipes</a></span></span></li>
+          
+        </ul>
+      </div></aside>
+      <div class="step-col">
+        <h2>Method</h2>
+        <ol class="steps">
+          <li>Brown meat in about 4 T. olive oil in large pot.</li>
+          <li>Add beans and their liquids.</li>
+          <li>Add tomatoes and their liquids.</li>
+          <li>Swish a little water in cans to release remaining beans and tomatoes and add it to pot.</li>
+          <li>Add Homemade Chili Mix.</li>
+          <li>Stir; simmer for 30 minutes.</li>
+          <li>Serve with toppings as desired: such as grated cheese, chopped onion, sliced avocado, sour cream.</li>
+          
+        </ol>
+        
+      </div>
+    </div>
+    <div class="pager"><a class="btn alt" href="#pasta-sauce" data-go="pasta-sauce">Next: Pasta Sauce &rarr;</a></div>
+  </div>
+</section>
+
+<section class="page" id="about" data-sec="about" aria-label="About this book">
+  <div class="about">
+    <svg class="ico" role="img" aria-label="Pine cone"><use href="#pigna"/></svg>
+    <p class="eyebrow">About this book</p>
+    <p class="script-big">Shared with love by Gramma Mimi</p>
+    <p class="lead" style="margin:0 auto">A Great Grandpa Manzo family tradition, from the Manzo Family Recipes.</p>
+    <div class="tools">
+      <button type="button" class="pill" data-action="x2" aria-pressed="false">Double all recipes</button>
+      <button type="button" class="pill" data-action="lowink" aria-pressed="false">Low-ink print view</button>
+      <button type="button" class="pill" data-action="print">Print / Save as PDF</button>
+    </div>
+  </div>
+</section>
+</main>
+<footer>
+  <div class="strip-wrap"><svg class="strip" viewBox="0 0 960 48" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sicilian majolica tile border"><use href="#tile-star" x="0" y="0" width="48" height="48"/><use href="#tile-lemon" x="48" y="0" width="48" height="48"/><use href="#tile-hex" x="96" y="0" width="48" height="48"/><use href="#tile-acanthus" x="144" y="0" width="48" height="48"/><use href="#tile-pom" x="192" y="0" width="48" height="48"/><use href="#tile-rooster" x="240" y="0" width="48" height="48"/><use href="#tile-star" x="288" y="0" width="48" height="48"/><use href="#tile-lemon" x="336" y="0" width="48" height="48"/><use href="#tile-hex" x="384" y="0" width="48" height="48"/><use href="#tile-acanthus" x="432" y="0" width="48" height="48"/><use href="#tile-pom" x="480" y="0" width="48" height="48"/><use href="#tile-rooster" x="528" y="0" width="48" height="48"/><use href="#tile-star" x="576" y="0" width="48" height="48"/><use href="#tile-lemon" x="624" y="0" width="48" height="48"/><use href="#tile-hex" x="672" y="0" width="48" height="48"/><use href="#tile-acanthus" x="720" y="0" width="48" height="48"/><use href="#tile-pom" x="768" y="0" width="48" height="48"/><use href="#tile-rooster" x="816" y="0" width="48" height="48"/><use href="#tile-star" x="864" y="0" width="48" height="48"/><use href="#tile-lemon" x="912" y="0" width="48" height="48"/></svg></div>
+  <p class="script-big">Buon appetito!</p>
+  <p>Manzo Family Recipes &middot; Shared by Gramma Mimi</p>
+</footer>
+</div>
+<script>
 (function(){
  var root=document.getElementById('mfrb'); if(!root) return;
  root.classList.add('js');
@@ -285,185 +379,5 @@ JS = r"""
  });
  show('home',null,true);
 })();
-"""
-
-# ---------------- TEMPLATE ----------------
-TEMPLATE = """<!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ book_title|e }}: {{ book_subtitle|e }}</title>
-<link rel="preconnect" href="{{ font_hosts[0] }}"><link rel="preconnect" href="{{ font_hosts[1] }}" crossorigin>
-<link rel="stylesheet" href="{{ fonts_href }}">
-<style>body{margin:0;background:#FBF8EF}
-{{ css }}</style></head>
-<body>
-<div class="mfrb" id="mfrb">
-{{ svg_defs }}
-<header class="topbar"><div class="wrap">
-  <a class="brand" href="#home" data-go="home">{{ icon("wheel","ico") }}<span>{{ book_title|e }}</span></a>
-  <nav class="topnav" aria-label="Main">
-    <a href="#home" data-go="home" data-sec="home">Home</a>
-    <a href="#recipes" data-go="home" data-anchor="recipes" data-sec="recipes">Recipes</a>
-    <a href="#about" data-go="about" data-sec="about">About</a>
-    <a href="#" data-action="print" role="button">Print</a>
-  </nav>
-</div></header>
-<main>
-<section class="page" id="home" data-sec="home" aria-label="Home">
-  <div class="hero"><div class="wrap">
-    <div>
-      <p class="eyebrow">A Great Grandpa Manzo family tradition</p>
-      <h1>{{ book_title|e }}</h1>
-      <p class="script">{{ book_subtitle|e }}</p>
-      <p class="lead">{{ lead|e }}</p>
-      <div class="cta">
-        <a class="btn" href="#recipes" data-go="home" data-anchor="recipes">Browse recipes</a>
-        <a class="btn alt" href="#about" data-go="about">About this book</a>
-      </div>
-    </div>
-    <div class="hero-art">{{ hero_art }}</div>
-  </div></div>
-  <div class="strip-wrap">{{ strip() }}</div>
-  <div class="section" id="recipes"><div class="wrap">
-    <h2>The Recipes <span class="en">/ Le Ricette</span></h2>
-    <p class="sub">Tap a recipe to open it.</p>
-    <div class="grid">
-      {% for r in recipes %}<a class="rcard" href="#{{ r.id }}" data-go="{{ r.id }}">
-        <div class="art tint{{ loop.index0 % 4 }}">{% if r.photo %}<img src="{{ r.photo }}" alt="{{ r.title|e }}">{% else %}{{ icon(r.icon,"") }}{% endif %}</div>
-        <div class="body"><h3>{{ r.title|e }}</h3><p class="en">{{ r.italian_title|e }}</p>
-          <ul class="chips">{% for m in r.meta %}<li>{{ m|e }}</li>{% endfor %}</ul>
-          <span class="more">View recipe &rarr;</span></div>
-      </a>{% endfor %}
-    </div>
-  </div></div>
-</section>
-{% for r in recipes %}
-<section class="page" id="{{ r.id }}" data-sec="recipes" aria-labelledby="h-{{ r.id }}">
-  <div class="wrap">
-    <a class="back" href="#recipes" data-go="home" data-anchor="recipes">&larr; All recipes</a>
-    <div class="rhead">
-      <div>
-        <p class="eyebrow">{{ r.origin|e }}</p>
-        <h1 id="h-{{ r.id }}">{{ r.title|e }}</h1>
-        <p class="en">{{ r.italian_title|e }}</p>
-        <span class="credit">{{ r.credit|e }}</span>
-        <ul class="chips">{% for m in r.meta %}<li>{{ m|e }}</li>{% endfor %}</ul>
-      </div>
-      <div class="rart tint{{ loop.index0 % 4 }}">{% if r.photo %}<img src="{{ r.photo }}" alt="{{ r.title|e }}">{% else %}{{ icon(r.icon,"") }}{% endif %}</div>
-    </div>
-    <div class="cols">
-      <aside class="ing-col"><div class="card">
-        <div class="card-top"><h2>Ingredients</h2><button type="button" class="pill" data-action="x2" aria-pressed="false">Double it</button></div>
-        {% if r.servings_note %}<p class="servings"><span class="s">{{ r.servings_note|e }}</span><span class="d">{{ r.servings_note_x2|e }}</span></p>{% endif %}
-        <ul class="ings" role="group" aria-label="Ingredients checklist">
-          {% for i in r.ingredients %}<li class="ing" role="checkbox" aria-checked="false" tabindex="0"><span class="t"><span class="s">{{ i.html_1 }}</span><span class="d">{{ i.html_2 }}</span></span>{% if i.flag %}<span class="flag">({{ i.flag|e }})</span>{% endif %}</li>
-          {% endfor %}
-        </ul>
-      </div></aside>
-      <div class="step-col">
-        <h2>Method</h2>
-        <ol class="steps">
-          {% for s in r.steps %}<li>{{ s.t|e }}{% if s.detail %}<span class="detail">{{ s.detail|e }}</span>{% endif %}</li>
-          {% endfor %}
-        </ol>
-        {% if r.notes %}<div class="notes">{{ icon("tile-lemon","ico") }}<div><h3>Nonna's Notes</h3>{% for n in r.notes %}<p>{{ n|e }}</p>{% endfor %}</div></div>{% endif %}
-      </div>
-    </div>
-    <div class="pager"><a class="btn alt" href="#{{ r.next_id }}" data-go="{{ r.next_id }}">Next: {{ r.next_title|e }} &rarr;</a></div>
-  </div>
-</section>
-{% endfor %}
-<section class="page" id="about" data-sec="about" aria-label="About this book">
-  <div class="about">
-    {{ icon("pigna","ico","Pine cone") }}
-    <p class="eyebrow">About this book</p>
-    <p class="script-big">{{ dedication|e }}</p>
-    <p class="lead" style="margin:0 auto">A Great Grandpa Manzo family tradition, from the Manzo Family Recipes.</p>
-    <div class="tools">
-      <button type="button" class="pill" data-action="x2" aria-pressed="false">Double all recipes</button>
-      <button type="button" class="pill" data-action="lowink" aria-pressed="false">Low-ink print view</button>
-      <button type="button" class="pill" data-action="print">Print / Save as PDF</button>
-    </div>
-  </div>
-</section>
-</main>
-<footer>
-  <div class="strip-wrap">{{ strip() }}</div>
-  <p class="script-big">Buon appetito!</p>
-  <p>{{ book_title|e }} &middot; {{ book_subtitle|e }}</p>
-</footer>
-</div>
-<script>{{ js }}</script>
-</body></html>"""
-
-# ---------------- RENDER + CHECKS ----------------
-env = Environment(loader=BaseLoader(), autoescape=False)
-env.globals.update(strip=tile_strip, icon=icon)
-PAGE = env.from_string(TEMPLATE).render(
-    book_title=BOOK_TITLE, book_subtitle=BOOK_SUBTITLE, dedication=DEDICATION, lead=LEAD, recipes=RECIPES,
-    css=CSS, svg_defs=SVG_DEFS, js=JS, hero_art=hero_panel(HERO_PHOTO), fonts_href=FONTS_HREF, font_hosts=FONT_HOSTS)
-
-HTML_PATH = OUT_DIR / "manzo_recipe_book.html"
-HTML_PATH.write_text(PAGE, encoding="utf-8")
-(OUT_DIR / "index.html").write_text(PAGE, encoding="utf-8")
-(OUT_DIR / ".nojekyll").write_text("", encoding="utf-8")
-
-def visible_text(s): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s))
-expected = ["home", "recipes", "about"] + [r["id"] for r in RECIPES]
-missing = [i for i in expected if f'id="{i}"' not in PAGE]
-assert not missing, f"Missing sections: {missing}"
-assert 'data-go="chili-mix"' in PAGE and "2 Manzo family Chili Mix recipes" in visible_text(PAGE), "Chili Mix link/doubling missing"
-svg_ns = "http://www.w3" + ".org/2000/svg"
-unexpected = [u for u in set(re.findall(r"https?://[^\s\"'<>)]+", PAGE)) if not (u.startswith(svg_ns) or u.startswith("https://fonts.g"))]
-assert not unexpected, f"Unexpected external URLs: {unexpected}"
-print(f"Saved {HTML_PATH} ({HTML_PATH.stat().st_size/1024:.1f} KB) | sections: {len(expected)}")
-
-# ---------------- PRINT HTML (+ optional PDF) ----------------
-PRINT_CSS = """
-@page{size:Letter;margin:.5in}
-html,body{background:#fff!important}
-.mfrb{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:16px}
-.topbar,.back,.pager,.cta,.tools,.pill,footer .strip-wrap{display:none!important}
-.page{display:block!important;break-after:page;page-break-after:always}
-.page:last-of-type{break-after:auto;page-break-after:auto}
-.strip-wrap{animation:none!important}.ing-col .card{position:static!important}
-.card,.notes,.rcard,ol.steps li{break-inside:avoid}.rcard,.btn{box-shadow:none!important}
-"""
-def make_print_html(lowink=False, double=False):
-    p = re.sub(r"<script>.*?</script>", "", PAGE, flags=re.S)
-    cls = "mfrb" + (" x2" if double else "") + (" lowink" if lowink else "")
-    return p.replace('<div class="mfrb" id="mfrb">', f'<div class="{cls}" id="mfrb">').replace("</style>", PRINT_CSS + "</style>", 1)
-PRINTS = {"manzo_recipe_book_print": dict(), "manzo_recipe_book_print_lowink": dict(lowink=True)}
-for name, opts in PRINTS.items():
-    (OUT_DIR / f"{name}.html").write_text(make_print_html(**opts), encoding="utf-8")
-
-if MAKE_PDF:
-    subprocess.run([sys.executable, "-m", "pip", "-q", "install", "playwright", "pypdf"], check=True)
-    subprocess.run([sys.executable, "-m", "playwright", "install", "--with-deps", "chromium"], check=True)
-    helper = OUT_DIR / "_pdf_helper.py"
-    helper.write_text("import sys\nfrom pathlib import Path\nfrom playwright.sync_api import sync_playwright\n"
-        "with sync_playwright() as p:\n b=p.chromium.launch(); pg=b.new_page()\n"
-        " for n in sys.argv[1:]:\n  pg.goto(Path(n+'.html').resolve().as_uri()); pg.pdf(path=n+'.pdf',prefer_css_page_size=True,print_background=True)\n b.close()\n")
-    subprocess.run([sys.executable, str(helper.name)] + [f"{n}" for n in PRINTS], check=True, cwd=OUT_DIR)
-    from pypdf import PdfReader
-    for n in PRINTS: print(f"{n}.pdf: {len(PdfReader(str(OUT_DIR / (n + '.pdf'))).pages)} pages")
-    helper.unlink()
-
-# ---------------- PREVIEW / DOWNLOAD ----------------
-try:
-    from IPython.display import HTML, display
-    import warnings; warnings.filterwarnings("ignore", message="Consider using IPython.display.IFrame")
-    if SHOW_PREVIEW:
-        display(HTML(f'<iframe srcdoc="{html.escape(PAGE, quote=True)}" width="100%" height="900" sandbox="allow-scripts allow-modals" style="border:1px solid #ccc"></iframe>'))
-    if SHOW_COPY_BOX:
-        display(HTML("""<button onclick="var t=document.getElementById('src');t.select();document.execCommand('copy');this.textContent='Copied!'" style="padding:8px 14px;font-size:15px;cursor:pointer;margin-top:10px">Copy HTML for Google Sites</button>
-<textarea id="src" style="width:100%;height:200px;margin-top:8px;font-family:monospace;font-size:12px">""" + html.escape(PAGE) + "</textarea>"))
-except ImportError:
-    pass
-if AUTO_DOWNLOAD:
-    try:
-        from google.colab import files
-        for fn in DOWNLOAD_FILES:
-            files.download(str(OUT_DIR / fn))
-    except ImportError:
-        print("Not running in Colab: files are in", OUT_DIR.resolve())
+</script>
+</body></html>
