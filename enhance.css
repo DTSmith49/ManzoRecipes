@@ -1,7 +1,7 @@
 /* Motion and interaction layer. Loaded by app.js. Animates only transform and opacity. */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .mfrb h1:focus{outline:none}
-.deck{padding:var(--s6) 0 0}
+.deck[role='region']{max-width:none;margin:0;font-size:18px;color:var(--ink);padding:var(--s6) 0 0}
 .deck-head{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--s2);flex-wrap:wrap}
 .deck-head h2{font:700 clamp(1.6rem,3.5vw,2.2rem)/1.1 var(--display);color:var(--cobalt);margin:0}
 .deck-ctl{display:flex;align-items:center;gap:var(--s1)}
@@ -33,4 +33,4 @@ li.ing.done::before{animation:pop .25s ease-out}
 @keyframes pop{50%{transform:rotate(-20deg) scale(1.25)}}
 @media (prefers-reduced-motion:no-preference){::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important;scroll-behavior:auto!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
-@media print{.deck,.cook{display:none!important}.row.pre:not(.in){opacity:1!important}.row.in,li.ing.done::before{animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+@media print{.deck[role='region'],.cook{display:none!important}.row.pre:not(.in){opacity:1!important}.row.in,li.ing.done::before{animation:none!important}::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
