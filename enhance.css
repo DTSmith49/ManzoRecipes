@@ -36,7 +36,7 @@ html{-webkit-text-size-adjust:100%}
 .mfrb{overflow-x:clip}
 .wrap.cover{padding-left:var(--s3);padding-right:var(--s3)}
 .brand{position:relative}
-/* Tablet and phone: compact header, bigger touch targets, aligned row arrows */
+/* Tablet and phone: compact header, bigger touch targets, aligned row arrows, centered cover */
 @media (max-width:900px){
 .topbar .wrap{flex-wrap:nowrap;padding-top:6px;padding-bottom:6px}
 .brand{flex:none}
@@ -49,7 +49,11 @@ html{-webkit-text-size-adjust:100%}
 .row .num{grid-row:1}
 .row .go{grid-column:3;grid-row:1}
 ol.steps li{padding-left:60px}
-.cover-art{margin-top:var(--s2)}
+.cover-art{margin-top:var(--s2);margin-left:auto;margin-right:auto}
+.plate{inset:18px 18px -18px 18px}
+.cover-text{text-align:center}
+.cover .deck{margin-left:auto;margin-right:auto}
+.cover .cta{justify-content:center}
 }
 /* Phone: logo icon only so the header stays on one row */
 @media (max-width:600px){
